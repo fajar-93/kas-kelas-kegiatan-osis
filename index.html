@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KasKelas &amp; OSIS — Transparansi Keuangan</title>
+  <title>SMA MAMBAUL ULUM — KasKelas &amp; OSIS</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -32,6 +32,11 @@
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
     ::-webkit-scrollbar-track { background: transparent; }
+    @media print {
+      aside, header, #no-workspace-banner, .no-print { display: none !important; }
+      body, #app-view, main { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
+      #print-kop { display: block !important; }
+    }
   </style>
 </head>
 <body class="h-full text-slate-800 antialiased">
@@ -65,11 +70,11 @@
               </svg>
             </div>
             <div>
-              <h1 class="text-lg font-bold leading-tight">KasKelas &amp; OSIS</h1>
-              <p class="text-xs text-white/80">Transparansi Keuangan Sekolah</p>
+              <h1 class="text-lg font-bold leading-tight">SMA MAMBAUL ULUM</h1>
+              <p class="text-xs text-white/85">Tebul Timur, Pegantenan, Pamekasan.</p>
             </div>
           </div>
-          <h2 class="text-2xl font-extrabold leading-snug mb-3">Kelola kas kelas &amp; anggaran OSIS secara terbuka dan akuntabel.</h2>
+          <h2 class="text-2xl font-extrabold leading-snug mb-3">Sistem Transparansi Kas Kelas &amp; Kegiatan OSIS.</h2>
           <p class="text-sm text-white/85 leading-relaxed mb-6">
             Pantau saldo real-time, unggah foto nota belanja, verifikasi iuran, hingga persetujuan pengeluaran berjenjang dalam satu dashboard modern.
           </p>
@@ -147,8 +152,8 @@
             </svg>
           </div>
           <div>
-            <p class="text-sm font-bold text-slate-900 leading-tight">KasKelas &amp; OSIS</p>
-            <p class="text-[10px] text-slate-500">REST API Client</p>
+            <p class="text-xs font-extrabold text-slate-900 leading-tight">SMA MAMBAUL ULUM</p>
+            <p class="text-[10px] text-slate-500 truncate max-w-[140px]">Tebul Timur, Pegantenan, Pamekasan.</p>
           </div>
         </div>
         <button id="close-sidebar" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">✕</button>
@@ -239,7 +244,7 @@
           </button>
           <div class="min-w-0">
             <h2 id="page-title" class="text-base lg:text-lg font-bold text-slate-900 truncate">Dashboard</h2>
-            <p id="page-subtitle" class="text-[11px] text-slate-500 truncate hidden sm:block">Ringkasan keuangan workspace aktif</p>
+            <p id="page-subtitle" class="text-[11px] text-slate-500 truncate hidden sm:block">SMA MAMBAUL ULUM · Tebul Timur, Pegantenan, Pamekasan.</p>
           </div>
         </div>
 
@@ -280,6 +285,13 @@
 
       <!-- Area Halaman Dinamis -->
       <main id="main-content" class="flex-1 p-4 lg:p-6 max-w-7xl w-full mx-auto space-y-6">
+
+        <!-- Kop Laporan Resmi (Muncul saat Cetak / Print PDF dari Browser) -->
+        <div id="print-kop" class="hidden border-b-4 border-double border-slate-900 pb-3 mb-4 text-center">
+          <h1 class="text-lg font-extrabold uppercase tracking-wide text-slate-900">SMA MAMBAUL ULUM</h1>
+          <p class="text-xs text-slate-700">Tebul Timur, Pegantenan, Pamekasan.</p>
+          <p class="text-[11px] font-semibold text-slate-600 mt-0.5">Laporan Keuangan Kas Kelas &amp; Kegiatan OSIS</p>
+        </div>
 
         <!-- ==================== PAGE: DASHBOARD ==================== -->
         <section id="page-dashboard" class="page-section space-y-6 fade-in">
@@ -426,9 +438,10 @@
               </div>
               <button id="btn-apply-ledger-filter" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Terapkan</button>
             </div>
-            <div class="flex gap-2 role-gated" data-roles="SUPER_ADMIN,TREASURER,ADVISOR">
-              <button id="btn-export-csv" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700">Ekspor CSV</button>
-              <button id="btn-export-pdf" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-xs font-semibold text-white">Laporan PDF</button>
+            <div class="flex gap-2 no-print">
+              <button type="button" id="btn-print-ledger" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700">Cetak</button>
+              <button id="btn-export-csv" class="role-gated px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700" data-roles="SUPER_ADMIN,TREASURER,ADVISOR">Ekspor CSV</button>
+              <button id="btn-export-pdf" class="role-gated px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-xs font-semibold text-white" data-roles="SUPER_ADMIN,TREASURER,ADVISOR">Laporan PDF</button>
             </div>
           </div>
 
@@ -1060,7 +1073,7 @@
     // 1. KONFIGURASI DEFAULT & STATE APLIKASI
     // =========================================================================
     // Isi langsung URL Web App Google Apps Script (/exec) di bawah ini
-    const API_URL = '[TEMPEL_URL_EXEC_ANDA_DISINI]';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzgnUzBx520gF0zVdtuILnYKj9trZoTXVr7z3030_5xO772w4-8C05PBgBRNkApRA4hAw/exec';
     const DEFAULT_API_URL = API_URL;
 
     const STORAGE_KEYS = {
@@ -2480,6 +2493,7 @@
 
       // Ledger filter & ekspor
       $('btn-apply-ledger-filter').onclick = loadLedger;
+      $('btn-print-ledger').onclick = () => window.print();
       $('btn-export-csv').onclick = async () => {
         try {
           setLoading(true, 'Menyiapkan ekspor CSV...');
