@@ -307,12 +307,12 @@ const TEXT_FORMAT_COLUMNS = Object.freeze([
 const DEFAULT_SETTINGS = Object.freeze([
   {
     key: 'school_name',
-    value: 'SMA Negeri Contoh',
+    value: 'SMA MAMBAUL ULUM',
     description: 'Nama sekolah yang ditampilkan pada kop laporan PDF dan kuitansi digital'
   },
   {
     key: 'school_address',
-    value: 'Jl. Pendidikan No. 1, Indonesia',
+    value: 'Tebul Timur, Pegantenan, Pamekasan.',
     description: 'Alamat sekolah pada kop laporan PDF'
   },
   {
@@ -430,6 +430,7 @@ function dispatchRoute_(httpMethod, req) {
     'POST:workspaces.create': handleWorkspacesCreate_,
     'POST:workspaces.update': handleWorkspacesUpdate_,
     'POST:workspaces.delete': handleWorkspacesDelete_,
+    'POST:reset_workspace': handleResetWorkspace_,
     'GET:workspace_members.list': handleWorkspaceMembersList_,
     'POST:workspace_members.add': handleWorkspaceMembersAdd_,
     'POST:workspace_members.create_user': handleWorkspaceMembersCreateUser_,
@@ -1562,6 +1563,38 @@ function deleteRowById_(sheetName, id) {
 }
 
 /**
+ * Menghapus seluruh baris milik `workspace_id` tertentu dari bawah ke atas
+ * dan memindahkan file lampiran terkait di Google Drive ke Trash secara aman.
+ */
+function deleteRowsByWorkspace_(sheetName, workspaceId, fileIdCols) {
+  const ss = getSpreadsheet_();
+  const sheet = getSheet_(ss, sheetName);
+  const data = sheet.getDataRange().getValues();
+  if (data.length < 2) return 0;
+
+  const headers = data[0].map(h => String(h || '').trim());
+  const wsIdx = headers.indexOf('workspace_id');
+  if (wsIdx === -1) return 0;
+
+  const fileIdIndices = (fileIdCols || [])
+    .map(col => headers.indexOf(col))
+    .filter(idx => idx !== -1);
+
+  let deletedCount = 0;
+  for (let i = data.length - 1; i >= 1; i--) {
+    if (String(data[i][wsIdx]) === String(workspaceId)) {
+      fileIdIndices.forEach(colIdx => {
+        const fId = String(data[i][colIdx] || '').trim();
+        if (fId) trashFileSafe_(fId);
+      });
+      sheet.deleteRow(i + 1);
+      deletedCount++;
+    }
+  }
+  return deletedCount;
+}
+
+/**
  * Mengambil seluruh pengaturan aplikasi sebagai peta `{ key: value }`.
  */
 function getSettingsMap_() {
@@ -2093,8 +2126,8 @@ function buildReceiptNumber_(period) {
 function buildReceiptData_(invoice, workspace, student, verifier, settings) {
   return {
     receipt_no: String(invoice.receipt_no || buildReceiptNumber_(invoice.period)),
-    school_name: settings.school_name || '',
-    school_address: settings.school_address || '',
+    school_name: settings.school_name || 'SMA MAMBAUL ULUM',
+    school_address: settings.school_address || 'Tebul Timur, Pegantenan, Pamekasan.',
     workspace_id: String(workspace.id),
     workspace_name: String(workspace.name),
     academic_year: String(workspace.academic_year || ''),
@@ -2146,8 +2179,8 @@ function generateReceiptPdf_(receiptData, workspaceId, period) {
 <body>
   <div class="box">
     <div class="header">
-      <p class="school">${escapeHtml_(receiptData.school_name)}</p>
-      <p class="addr">${escapeHtml_(receiptData.school_address)}</p>
+      <p class="school">${escapeHtml_(receiptData.school_name || 'SMA MAMBAUL ULUM')}</p>
+      <p class="addr">${escapeHtml_(receiptData.school_address || 'Tebul Timur, Pegantenan, Pamekasan.')}</p>
     </div>
     <table class="title-table">
       <tr>
@@ -2350,8 +2383,8 @@ function generateMonthlyReportPdf_(options) {
 </head>
 <body>
   <div class="kop">
-    <h1>${escapeHtml_(settings.school_name || 'Sekolah')}</h1>
-    <p>${escapeHtml_(settings.school_address || '')}</p>
+    <h1>${escapeHtml_(settings.school_name || 'SMA MAMBAUL ULUM')}</h1>
+    <p>${escapeHtml_(settings.school_address || 'Tebul Timur, Pegantenan, Pamekasan.')}</p>
     <p>${escapeHtml_(settings.school_subtitle || '')}</p>
   </div>
 
@@ -3365,6 +3398,51 @@ function handleWorkspacesDelete_(req) {
     updateRowById_(SHEETS.WORKSPACES, wsId, { is_active: false, updated_at: nowIso_() });
     writeAuditLog_(auth.user.id, 'DEACTIVATE_WORKSPACE', SHEETS.WORKSPACES, wsId, { name: ws.name }, wsId);
     return { status: 200, message: 'Workspace berhasil dinonaktifkan.', data: null };
+  });
+}
+
+/**
+ * Mengosongkan seluruh data transaksi, tagihan, dan arsip tutup buku pada workspace aktif
+ * tanpa menghapus akun pengguna maupun keanggotaan workspace.
+ * Khusus Super Admin.
+ */
+function handleResetWorkspace_(req) {
+  const auth = authenticateRequest_(req);
+  requireSuperAdmin_(auth.user);
+  const wsId = requireNonEmptyString_(req.body.workspace_id || req.body.id, 'workspace_id');
+
+  return withScriptLock_(() => {
+    const ws = getWorkspaceById_(wsId);
+    if (!ws) throw createApiError_(404, 'WORKSPACE_NOT_FOUND', `Workspace '${wsId}' tidak ditemukan.`);
+
+    const deletedTransactions = deleteRowsByWorkspace_(SHEETS.TRANSACTIONS, wsId, ['receipt_file_id']);
+    const deletedInvoices = deleteRowsByWorkspace_(SHEETS.INVOICES, wsId, ['proof_file_id', 'receipt_file_id']);
+    const deletedClosures = deleteRowsByWorkspace_(SHEETS.PERIOD_CLOSURES, wsId, ['report_file_id']);
+
+    writeAuditLog_(
+      auth.user.id,
+      'RESET_WORKSPACE_DATA',
+      SHEETS.WORKSPACES,
+      wsId,
+      {
+        workspace_name: ws.name,
+        deleted_transactions: deletedTransactions,
+        deleted_invoices: deletedInvoices,
+        deleted_period_closures: deletedClosures
+      },
+      wsId
+    );
+
+    return {
+      status: 200,
+      message: `Data workspace '${ws.name}' berhasil direset (${deletedTransactions} transaksi, ${deletedInvoices} tagihan, ${deletedClosures} tutup buku dihapus). Akun user tetap aman.`,
+      data: {
+        workspace_id: wsId,
+        deleted_transactions: deletedTransactions,
+        deleted_invoices: deletedInvoices,
+        deleted_period_closures: deletedClosures
+      }
+    };
   });
 }
 

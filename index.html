@@ -884,6 +884,18 @@
               </div>
             </div>
           </div>
+
+          <!-- Bagian 3: Reset Data Workspace (Khusus Super Admin) -->
+          <div class="bg-rose-50/70 rounded-2xl border border-rose-200 p-5 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 class="text-sm font-bold text-rose-900">Reset Data Workspace (<span id="admin-reset-ws-name">-</span>)</h3>
+              <p class="text-xs text-rose-700 mt-0.5">Mengosongkan seluruh transaksi, tagihan, dan arsip tutup buku pada workspace aktif tanpa menghapus akun pengguna maupun keanggotaan.</p>
+            </div>
+            <button type="button" id="btn-reset-workspace"
+              class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition shrink-0">
+              Reset Data Workspace
+            </button>
+          </div>
         </section>
 
       </main>
@@ -2190,6 +2202,7 @@
 
       const activeWs = getActiveWorkspace();
       $('admin-active-ws-label').textContent = activeWs ? `${activeWs.name} (${activeWs.type})` : 'Pilih / buat workspace terlebih dahulu';
+      $('admin-reset-ws-name').textContent = activeWs ? `${activeWs.name} (${activeWs.type})` : 'Tidak ada workspace aktif';
 
       if (!activeWs) {
         $('admin-members-count').textContent = '0';
@@ -2788,6 +2801,27 @@
           showToast(res.message, 'success');
           await loadAdminWorkspaceAndMembers();
         } catch (err) { showToast(err.message, 'error'); } finally { setLoading(false); }
+      };
+
+      $('btn-reset-workspace').onclick = async () => {
+        const activeWs = getActiveWorkspace();
+        if (!activeWs) {
+          showToast('Pilih workspace aktif terlebih dahulu.', 'warning');
+          return;
+        }
+        if (!confirm(`PERINGATAN: Kosongkan SEMUA transaksi, tagihan, dan tutup buku pada workspace "${activeWs.name}"?\n\nAkun pengguna dan daftar anggota TIDAK akan dihapus. Tindakan ini tidak dapat dibatalkan.`)) {
+          return;
+        }
+        try {
+          setLoading(true, 'Mereset data workspace...');
+          const res = await apiPost('reset_workspace', { workspace_id: activeWs.id });
+          showToast(res.message, 'success');
+          await loadAdminWorkspaceAndMembers();
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          setLoading(false);
+        }
       };
     }
 

@@ -77,7 +77,7 @@ Sesuai rancangan blueprint (entitas utama + tabel pendukung):
 - `GET academic_years.list` / `POST academic_years.create` / `POST academic_years.update` / `POST academic_years.delete`
 - `GET users.list` / `GET users.get` / `POST users.create` / `POST users.update` / `POST users.delete`
 - `POST users.import` — Import massal siswa dari array JSON `rows` atau `csv_content`.
-- `GET workspaces.list` / `GET workspaces.get` / `POST workspaces.create` / `POST workspaces.update` / `POST workspaces.delete`
+- `GET workspaces.list` / `GET workspaces.get` / `POST workspaces.create` / `POST workspaces.update` / `POST workspaces.delete` / `POST reset_workspace` *(khusus `SUPER_ADMIN`, mengosongkan transaksi, tagihan, dan tutup buku workspace aktif tanpa menghapus akun user)*
 - `GET workspace_members.list` / `POST workspace_members.add` / `POST workspace_members.create_user` *(buat user baru sekaligus masukkan ke workspace aktif dengan role `TREASURER`/`ADVISOR`/`MEMBER`)* / `POST workspace_members.update` / `POST workspace_members.remove`
 
 ### Pos Anggaran (`budgets`) & Tagihan (`invoices`)
